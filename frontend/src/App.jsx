@@ -1,0 +1,140 @@
+import { useState } from "react";
+import axios from "axios";
+import "./App.css";
+
+function App() {
+  const [userStory, setUserStory] = useState("");
+  const [result, setResult] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [automationCode, setAutomationCode] = useState({});
+const [automationLoading, setAutomationLoading] = useState(null);
+
+  const generateTests = async () => {
+    if (!userStory.trim()) return;
+
+    try {
+      setLoading(true);
+      setResult([]);
+
+      const response = await axios.post(
+        "http://127.0.0.1:8000/generate-tests",
+        {
+          user_story: userStory,
+        }
+      );
+
+      setResult(response.data.test_cases || []);
+    } catch (error) {
+      console.error(error);
+      setResult([]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const generateAutomation = async (test) => {
+  try {
+    setAutomationLoading(test.id);
+
+    const response = await axios.post(
+      "http://127.0.0.1:8000/generate-playwright",
+      {
+        test_case: test,
+      }
+    );
+
+    setAutomationCode((previous) => ({
+      ...previous,
+      [test.id]: response.data.playwright_script,
+    }));
+  } catch (error) {
+    console.error(error);
+  } finally {
+    setAutomationLoading(null);
+  }
+};
+
+  return (
+    <div className="page">
+      <div className="card">
+        <div className="header">
+          <h1>AI Test Engineer</h1>
+          <p>Turn user stories into professional QA test cases using AI.</p>
+        </div>
+
+        <div className="input-card">
+          <label>User Story</label>
+
+          <textarea
+            value={userStory}
+            onChange={(e) => setUserStory(e.target.value)}
+            placeholder="Example: As a user, I want to log in using my email and password."
+          />
+
+          <button onClick={generateTests} disabled={loading}>
+            {loading ? "Generating test cases..." : "Generate Test Cases"}
+          </button>
+        </div>
+
+        {result.length > 0 && (
+          <div className="results">
+            <h2>Generated Test Cases</h2>
+
+            {result.map((test) => (
+              <div className="test-card" key={test.id}>
+                <div className="test-header">
+                  <div>
+                    <span className="test-id">{test.id}</span>
+                    <h3>{test.title}</h3>
+                  </div>
+
+                  <div className="badges">
+                    <span>{test.type}</span>
+                    <span>{test.priority} Priority</span>
+                  </div>
+                </div>
+
+                <h4>Preconditions</h4>
+                <ul>
+                  {(test.preconditions || []).map((item, index) => (
+                    <li key={index}>{item}</li>
+                  ))}
+                </ul>
+
+                <h4>Test Steps</h4>
+                <ol>
+                  {(test.steps || []).map((step, index) => (
+                    <li key={index}>{step}</li>
+                  ))}
+                </ol>
+
+                <div className="expected">
+                  <strong>Expected Result</strong>
+                  <p>{test.expected_result}</p>
+                </div>
+                <button
+  className="automation-button"
+  onClick={() => generateAutomation(test)}
+  disabled={automationLoading === test.id}
+>
+  {automationLoading === test.id
+    ? "Generating Automation..."
+    : "Generate Automation"}
+</button>
+
+{automationCode[test.id] && (
+  <div className="automation-code">
+    <h4>Playwright Automation</h4>
+    <pre>{automationCode[test.id]}</pre>
+  </div>
+)}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export default App;
