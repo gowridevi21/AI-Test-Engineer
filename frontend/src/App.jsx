@@ -125,8 +125,9 @@ const [automationLoading, setAutomationLoading] = useState(null);
 {automationCode[test.id] && (
   <div className="automation-code">
   <div className="code-header">
-    <h4>Playwright Automation</h4>
+  <h4>Playwright Automation</h4>
 
+  <div>
     <button
       className="copy-button"
       onClick={() =>
@@ -135,10 +136,35 @@ const [automationLoading, setAutomationLoading] = useState(null);
     >
       Copy Code
     </button>
+
+    <button
+      className="copy-button"
+      onClick={() => {
+        const blob = new Blob([automationCode[test.id]], {
+          type: "text/x-python",
+        });
+
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+
+        link.href = url;
+        link.download = `${test.id || "playwright-test"}.py`;
+
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+
+        URL.revokeObjectURL(url);
+      }}
+    >
+      Download .py
+    </button>
   </div>
+</div>
 
   <pre>{automationCode[test.id]}</pre>
 </div>
+
 )}
               </div>
             ))}
