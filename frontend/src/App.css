@@ -221,3 +221,46 @@ button:disabled {
 .test-header {
   align-items: center;
 }
+.automation-code {
+  margin-top: 20px;
+  background: #020617;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.code-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px 16px;
+  background: #111827;
+}
+
+.code-header h4 {
+  margin: 0;
+  color: white;
+}
+
+.copy-button {
+  width: auto;
+  margin: 0;
+  padding: 8px 14px;
+  background: #334155;
+  border-radius: 8px;
+  font-size: 14px;
+}
+
+.copy-button:hover {
+  background: #475569;
+}
+
+.automation-code pre {
+  margin: 0;
+  padding: 20px;
+  overflow-x: auto;
+  white-space: pre;
+  color: #e2e8f0;
+  font-family: Consolas, Monaco, monospace;
+  font-size: 14px;
+  line-height: 1.6;
+}

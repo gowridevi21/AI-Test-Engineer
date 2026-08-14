@@ -124,9 +124,21 @@ const [automationLoading, setAutomationLoading] = useState(null);
 
 {automationCode[test.id] && (
   <div className="automation-code">
+  <div className="code-header">
     <h4>Playwright Automation</h4>
-    <pre>{automationCode[test.id]}</pre>
+
+    <button
+      className="copy-button"
+      onClick={() =>
+        navigator.clipboard.writeText(automationCode[test.id])
+      }
+    >
+      Copy Code
+    </button>
   </div>
+
+  <pre>{automationCode[test.id]}</pre>
+</div>
 )}
               </div>
             ))}
