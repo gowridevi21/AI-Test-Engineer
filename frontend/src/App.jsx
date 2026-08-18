@@ -11,6 +11,8 @@ function App() {
   const [testResults, setTestResults] = useState({});
 const [testRunning, setTestRunning] = useState(null);
 const [appUrl, setAppUrl] = useState("");
+const [analysis, setAnalysis] = useState(null);
+const [analyzing, setAnalyzing] = useState(false);
 
   const generateTests = async () => {
     if (!userStory.trim()) return;
@@ -99,6 +101,28 @@ const runTest = async (test) => {
   }
 };
 
+const analyzeWebsite = async () => {
+  if (!appUrl.trim()) return;
+
+  try {
+    setAnalyzing(true);
+
+    const response = await axios.post(
+      "http://127.0.0.1:8000/analyze-page",
+      {
+        url: appUrl,
+      }
+    );
+
+    setAnalysis(response.data);
+  } catch (error) {
+    console.error("Website analysis failed:", error);
+    setAnalysis(null);
+  } finally {
+    setAnalyzing(false);
+  }
+};
+
   return (
     <div className="page">
       <div className="card">
@@ -109,7 +133,24 @@ const runTest = async (test) => {
 
         <div className="input-card">
   <label>Application URL</label>
+  <button
+  type="button"
+  onClick={analyzeWebsite}
+  disabled={analyzing}
+>
+  {analyzing ? "Analyzing Website..." : "Analyze Website"}
+</button>
 
+{analysis && (
+  <div className="analysis-summary">
+    <p><strong>Title:</strong> {analysis.title || "N/A"}</p>
+    <p><strong>Inputs:</strong> {analysis.inputs?.length || 0}</p>
+    <p><strong>Buttons:</strong> {analysis.buttons?.length || 0}</p>
+    <p><strong>Links:</strong> {analysis.links?.length || 0}</p>
+    <p><strong>Textareas:</strong> {analysis.textareas?.length || 0}</p>
+    <p><strong>Dropdowns:</strong> {analysis.selects?.length || 0}</p>
+  </div>
+)}
   <input
     type="url"
     value={appUrl}
