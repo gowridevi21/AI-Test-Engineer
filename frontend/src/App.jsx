@@ -7,7 +7,10 @@ function App() {
   const [result, setResult] = useState([]);
   const [loading, setLoading] = useState(false);
   const [automationCode, setAutomationCode] = useState({});
-const [automationLoading, setAutomationLoading] = useState(null);
+  const [automationLoading, setAutomationLoading] = useState(null);
+  const [testResults, setTestResults] = useState({});
+const [testRunning, setTestRunning] = useState(null);
+const [appUrl, setAppUrl] = useState("");
 
   const generateTests = async () => {
     if (!userStory.trim()) return;
@@ -33,24 +36,66 @@ const [automationLoading, setAutomationLoading] = useState(null);
   };
 
   const generateAutomation = async (test) => {
+    try {
+      setAutomationLoading(test.id);
+
+      const response = await axios.post(
+  "http://127.0.0.1:8000/generate-playwright",
+  {
+    test_case: test,
+    app_url: appUrl,
+  }
+);
+
+      setAutomationCode((previous) => ({
+        ...previous,
+        [test.id]: response.data.playwright_script,
+      }));
+      setTestResults((previous) => ({
+  ...previous,
+  [test.id]: response.data.valid_python
+    ? null
+    : {
+        status: "error",
+        output: "",
+        error: response.data.syntax_error || "Generated Python is invalid.",
+      },
+}));
+    } catch (error) {
+      console.error(error);
+    } finally {
+      setAutomationLoading(null);
+    }
+  };
+
+const runTest = async (test) => {
   try {
-    setAutomationLoading(test.id);
+    setTestRunning(test.id);
 
     const response = await axios.post(
-      "http://127.0.0.1:8000/generate-playwright",
+      "http://127.0.0.1:8000/run-playwright",
       {
-        test_case: test,
+        script: automationCode[test.id],
       }
     );
 
-    setAutomationCode((previous) => ({
+    setTestResults((previous) => ({
       ...previous,
-      [test.id]: response.data.playwright_script,
+      [test.id]: response.data,
     }));
   } catch (error) {
-    console.error(error);
+    console.error("Test execution failed:", error);
+
+    setTestResults((previous) => ({
+      ...previous,
+      [test.id]: {
+        status: "error",
+        output: "",
+        error: "Unable to run the test.",
+      },
+    }));
   } finally {
-    setAutomationLoading(null);
+    setTestRunning(null);
   }
 };
 
@@ -63,13 +108,22 @@ const [automationLoading, setAutomationLoading] = useState(null);
         </div>
 
         <div className="input-card">
-          <label>User Story</label>
+  <label>Application URL</label>
 
-          <textarea
-            value={userStory}
-            onChange={(e) => setUserStory(e.target.value)}
-            placeholder="Example: As a user, I want to log in using my email and password."
-          />
+  <input
+    type="url"
+    value={appUrl}
+    onChange={(e) => setAppUrl(e.target.value)}
+    placeholder="https://your-application.com"
+  />
+
+  <label>User Story</label>
+
+  <textarea
+    value={userStory}
+    onChange={(e) => setUserStory(e.target.value)}
+    placeholder="Example: As a user, I want to log in using my email and password."
+  />
 
           <button onClick={generateTests} disabled={loading}>
             {loading ? "Generating test cases..." : "Generate Test Cases"}
@@ -112,60 +166,97 @@ const [automationLoading, setAutomationLoading] = useState(null);
                   <strong>Expected Result</strong>
                   <p>{test.expected_result}</p>
                 </div>
+
                 <button
-  className="automation-button"
-  onClick={() => generateAutomation(test)}
-  disabled={automationLoading === test.id}
+                  className="automation-button"
+                  onClick={() => generateAutomation(test)}
+                  disabled={automationLoading === test.id}
+                >
+                  {automationLoading === test.id
+                    ? "Generating Automation..."
+                    : "Generate Automation"}
+                </button>
+
+                {automationCode[test.id] && (
+                  <div className="automation-code">
+                    <div className="code-header">
+                      <h4>Playwright Automation</h4>
+
+                      <div>
+                        <button
+                          className="copy-button"
+                          onClick={() =>
+                            navigator.clipboard.writeText(
+                              automationCode[test.id]
+                            )
+                          }
+                        >
+                          Copy Code
+                        </button>
+
+                        <button
+                          className="copy-button"
+                          onClick={() => {
+                            const blob = new Blob(
+                              [automationCode[test.id]],
+                              {
+                                type: "text/x-python",
+                              }
+                            );
+
+                            const url = URL.createObjectURL(blob);
+                            const link = document.createElement("a");
+
+                            link.href = url;
+                            link.download = `${
+                              test.id || "playwright-test"
+                            }.py`;
+
+                            document.body.appendChild(link);
+                            link.click();
+                            document.body.removeChild(link);
+
+                            URL.revokeObjectURL(url);
+                          }}
+                        >
+                          Download .py
+                        </button>
+
+                        <button
+  className="copy-button"
+  onClick={() => runTest(test)}
+  disabled={
+  testRunning === test.id ||
+  testResults[test.id]?.status === "error"
+}
 >
-  {automationLoading === test.id
-    ? "Generating Automation..."
-    : "Generate Automation"}
+  {testRunning === test.id ? "Running..." : "Run Test"}
 </button>
+                      </div>
+                    </div>
 
-{automationCode[test.id] && (
-  <div className="automation-code">
-  <div className="code-header">
-  <h4>Playwright Automation</h4>
+                    <pre>{automationCode[test.id]}</pre>
+                    {testResults[test.id] && (
+  <div className="test-run-result">
+    <h4>
+      {testResults[test.id].status === "passed"
+        ? "✅ PASSED"
+        : testResults[test.id].status === "failed"
+        ? "❌ FAILED"
+        : "⚠️ ERROR"}
+    </h4>
 
-  <div>
-    <button
-      className="copy-button"
-      onClick={() =>
-        navigator.clipboard.writeText(automationCode[test.id])
-      }
-    >
-      Copy Code
-    </button>
+    {testResults[test.id].output && (
+      <pre>{testResults[test.id].output}</pre>
+    )}
 
-    <button
-      className="copy-button"
-      onClick={() => {
-        const blob = new Blob([automationCode[test.id]], {
-          type: "text/x-python",
-        });
-
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement("a");
-
-        link.href = url;
-        link.download = `${test.id || "playwright-test"}.py`;
-
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-
-        URL.revokeObjectURL(url);
-      }}
-    >
-      Download .py
-    </button>
+    {testResults[test.id].error && (
+      <pre>{testResults[test.id].error}</pre>
+    )}
   </div>
-</div>
-
-  <pre>{automationCode[test.id]}</pre>
-</div>
-
 )}
+                  </div>
+                )}
               </div>
             ))}
           </div>

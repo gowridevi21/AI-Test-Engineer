@@ -1,6 +1,13 @@
+import requests
+from playwright.sync_api import sync_playwright
+from bs4 import BeautifulSoup
 from fastapi import FastAPI
 from pydantic import BaseModel
-from test_generator import generate_test_cases, generate_playwright_script
+from test_generator import (
+    generate_test_cases,
+    generate_playwright_script,
+    run_playwright_test,
+)
 from fastapi.middleware.cors import CORSMiddleware
 
 app = FastAPI(
@@ -40,7 +47,102 @@ def create_test_cases(request: UserStoryRequest):
 
 class PlaywrightRequest(BaseModel):
     test_case: dict
+    app_url: str
 
 @app.post("/generate-playwright")
 def create_playwright_script(request: PlaywrightRequest):
-    return generate_playwright_script(request.test_case)
+
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True)
+        page = browser.new_page()
+
+        page.goto(
+            request.app_url,
+            wait_until="domcontentloaded",
+            timeout=30000
+        )
+
+        inputs = page.locator("input").evaluate_all("""
+            elements => elements.map(el => ({
+                type: el.type,
+                name: el.name,
+                id: el.id,
+                placeholder: el.placeholder
+            }))
+        """)
+
+        buttons = page.locator(
+            "button, input[type='submit']"
+        ).evaluate_all("""
+            elements => elements.map(el => ({
+                text: el.innerText || el.value || "",
+                id: el.id,
+                type: el.type,
+                name: el.name
+            }))
+        """)
+
+        browser.close()
+
+    page_elements = {
+        "inputs": inputs,
+        "buttons": buttons
+    }
+
+    return generate_playwright_script(
+        request.test_case,
+        request.app_url,
+        page_elements
+    )
+
+class RunPlaywrightRequest(BaseModel):
+    script: str
+
+@app.post("/run-playwright")
+def run_playwright(request: RunPlaywrightRequest):
+    return run_playwright_test(request.script)
+
+class AnalyzePageRequest(BaseModel):
+    url: str
+
+
+@app.post("/analyze-page")
+def analyze_page(request: AnalyzePageRequest):
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True)
+        page = browser.new_page()
+
+        page.goto(
+            request.url,
+            wait_until="domcontentloaded",
+            timeout=30000
+        )
+
+        inputs = page.locator("input").evaluate_all("""
+            elements => elements.map(el => ({
+                type: el.type,
+                name: el.name,
+                id: el.id,
+                placeholder: el.placeholder
+            }))
+        """)
+
+        buttons = page.locator("button, input[type='submit']").evaluate_all("""
+            elements => elements.map(el => ({
+                text: el.innerText || el.value || "",
+                id: el.id,
+                type: el.type,
+                name: el.name
+            }))
+        """)
+
+        title = page.title()
+
+        browser.close()
+
+        return {
+            "url": request.url,
+            "title": title,
+            "inputs": inputs,
+            "buttons": buttons
+        }
