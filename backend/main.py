@@ -17,14 +17,12 @@ app = FastAPI(
 )
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-    ],
-    allow_credentials=True,
+    allow_origins=["*"],
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
 class UserStoryRequest(BaseModel):
     user_story: str
 
@@ -82,36 +80,42 @@ def create_playwright_script(request: PlaywrightRequest):
             }))
         """)
 
+        links = page.locator("a").evaluate_all("""
+            elements => elements.map(el => ({
+                text: el.innerText.trim(),
+                href: el.href,
+                id: el.id
+            }))
+        """)
+
+        textareas = page.locator("textarea").evaluate_all("""
+            elements => elements.map(el => ({
+                name: el.name,
+                id: el.id,
+                placeholder: el.placeholder
+            }))
+        """)
+
+        selects = page.locator("select").evaluate_all("""
+            elements => elements.map(el => ({
+                name: el.name,
+                id: el.id,
+                options: Array.from(el.options).map(option => ({
+                    text: option.text,
+                    value: option.value
+                }))
+            }))
+        """)
+
         browser.close()
 
     page_elements = {
-    "inputs": inputs,
-    "buttons": buttons,
-    "links": page.locator("a").evaluate_all("""
-        elements => elements.map(el => ({
-            text: el.innerText.trim(),
-            href: el.href,
-            id: el.id
-        }))
-    """),
-    "textareas": page.locator("textarea").evaluate_all("""
-        elements => elements.map(el => ({
-            name: el.name,
-            id: el.id,
-            placeholder: el.placeholder
-        }))
-    """),
-    "selects": page.locator("select").evaluate_all("""
-        elements => elements.map(el => ({
-            name: el.name,
-            id: el.id,
-            options: Array.from(el.options).map(option => ({
-                text: option.text,
-                value: option.value
-            }))
-        }))
-    """)
-}
+        "inputs": inputs,
+        "buttons": buttons,
+        "links": links,
+        "textareas": textareas,
+        "selects": selects
+    }
 
     return generate_playwright_script(
         request.test_case,
