@@ -85,9 +85,33 @@ def create_playwright_script(request: PlaywrightRequest):
         browser.close()
 
     page_elements = {
-        "inputs": inputs,
-        "buttons": buttons
-    }
+    "inputs": inputs,
+    "buttons": buttons,
+    "links": page.locator("a").evaluate_all("""
+        elements => elements.map(el => ({
+            text: el.innerText.trim(),
+            href: el.href,
+            id: el.id
+        }))
+    """),
+    "textareas": page.locator("textarea").evaluate_all("""
+        elements => elements.map(el => ({
+            name: el.name,
+            id: el.id,
+            placeholder: el.placeholder
+        }))
+    """),
+    "selects": page.locator("select").evaluate_all("""
+        elements => elements.map(el => ({
+            name: el.name,
+            id: el.id,
+            options: Array.from(el.options).map(option => ({
+                text: option.text,
+                value: option.value
+            }))
+        }))
+    """)
+}
 
     return generate_playwright_script(
         request.test_case,
@@ -127,12 +151,41 @@ def analyze_page(request: AnalyzePageRequest):
             }))
         """)
 
-        buttons = page.locator("button, input[type='submit']").evaluate_all("""
+        buttons = page.locator(
+            "button, input[type='submit']"
+        ).evaluate_all("""
             elements => elements.map(el => ({
                 text: el.innerText || el.value || "",
                 id: el.id,
                 type: el.type,
                 name: el.name
+            }))
+        """)
+
+        links = page.locator("a").evaluate_all("""
+            elements => elements.map(el => ({
+                text: el.innerText.trim(),
+                href: el.href,
+                id: el.id
+            }))
+        """)
+
+        textareas = page.locator("textarea").evaluate_all("""
+            elements => elements.map(el => ({
+                name: el.name,
+                id: el.id,
+                placeholder: el.placeholder
+            }))
+        """)
+
+        selects = page.locator("select").evaluate_all("""
+            elements => elements.map(el => ({
+                name: el.name,
+                id: el.id,
+                options: Array.from(el.options).map(option => ({
+                    text: option.text,
+                    value: option.value
+                }))
             }))
         """)
 
@@ -144,5 +197,8 @@ def analyze_page(request: AnalyzePageRequest):
             "url": request.url,
             "title": title,
             "inputs": inputs,
-            "buttons": buttons
+            "buttons": buttons,
+            "links": links,
+            "textareas": textareas,
+            "selects": selects
         }
